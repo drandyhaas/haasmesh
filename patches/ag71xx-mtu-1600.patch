@@ -1,0 +1,39 @@
+Raise ag71xx (AG71XX_LEGACY) max frame length so ath79 boards can use MTU 1600.
+
+Haas Mesh sets eth0 (and its backhaul VLANs) to MTU 1600 because batman-adv needs
+~1524 bytes on the hard interface to carry a full 1500-byte payload. The downstream
+ath79 driver caps max_frame_len at 1540, giving max_mtu = 1540 - 24 = 1516, so netifd's
+"mtu 1600" is silently refused by the kernel (dmesg: "mtu greater than device maximum")
+and eth0 stays at 1500. In a mixed fleet the 19.07 nodes still run 1600, do not fragment,
+and their ~1524-byte frames are dropped by the 25.12 node -- an MTU black hole.
+
+1632 gives max_mtu 1608. AG71XX_TX_RING_DS_PER_PKT is DIV_ROUND_UP(len, 512), which is 4
+for both 1540 and 1632, so TX ring geometry is unchanged. RX buffers and the hardware MAC
+MFL register are both sized from the live MTU, not from this constant. The qca9550/qca9560
+carve-out just above only prevents using the 16K descriptor mask (jumbo frames); it is not
+a 1600-byte limit. Archer C7 v2 (qca9558) ran eth0 at 1600 for years under 19.07.
+
+Apply to: target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/
+
+--- a/ag71xx.h
++++ b/ag71xx.h
+@@ -57,7 +57,7 @@
+ #define AG71XX_INT_POLL	(AG71XX_INT_RX | AG71XX_INT_TX)
+ #define AG71XX_INT_INIT	(AG71XX_INT_ERR | AG71XX_INT_POLL)
+ 
+-#define AG71XX_TX_MTU_LEN	1540
++#define AG71XX_TX_MTU_LEN	1632
+ 
+ #define AG71XX_TX_RING_SPLIT		512
+ #define AG71XX_TX_RING_DS_PER_PKT	DIV_ROUND_UP(AG71XX_TX_MTU_LEN, \
+--- a/ag71xx_main.c
++++ b/ag71xx_main.c
+@@ -1609,7 +1609,7 @@
+ 	    !of_device_is_compatible(np, "qca,qca9560-eth"))
+ 		max_frame_len = ag->desc_pktlen_mask;
+ 	else
+-		max_frame_len = 1540;
++		max_frame_len = 1632;
+ 
+ 	dev->min_mtu = 68;
+ 	dev->max_mtu = max_frame_len - ag71xx_max_frame_len(0);
