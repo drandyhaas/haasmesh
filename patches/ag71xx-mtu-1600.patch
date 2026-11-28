@@ -13,10 +13,15 @@ MFL register are both sized from the live MTU, not from this constant. The qca95
 carve-out just above only prevents using the 16K descriptor mask (jumbo frames); it is not
 a 1600-byte limit. Archer C7 v2 (qca9558) ran eth0 at 1600 for years under 19.07.
 
-Apply to: target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/
+Paths are relative to the openwrt build root, so this applies with "patch -p1" from
+there. script/setupnodebuild.sh does that automatically for ath79 boards (c7v2, c7v5,
+ew72); it is idempotent and aborts the build if the patch stops applying, which is the
+signal that a kernel bump moved this code and the constant needs rechecking.
 
---- a/ag71xx.h
-+++ b/ag71xx.h
+diff --git a/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx.h b/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx.h
+index da716d94..4eed5b76 100644
+--- a/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx.h
++++ b/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx.h
 @@ -57,7 +57,7 @@
  #define AG71XX_INT_POLL	(AG71XX_INT_RX | AG71XX_INT_TX)
  #define AG71XX_INT_INIT	(AG71XX_INT_ERR | AG71XX_INT_POLL)
@@ -26,9 +31,11 @@ Apply to: target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/
  
  #define AG71XX_TX_RING_SPLIT		512
  #define AG71XX_TX_RING_DS_PER_PKT	DIV_ROUND_UP(AG71XX_TX_MTU_LEN, \
---- a/ag71xx_main.c
-+++ b/ag71xx_main.c
-@@ -1609,7 +1609,7 @@
+diff --git a/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx_main.c b/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx_main.c
+index f2d1e358..b79baa1f 100644
+--- a/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx_main.c
++++ b/target/linux/ath79/files/drivers/net/ethernet/atheros/ag71xx/ag71xx_main.c
+@@ -1609,7 +1609,7 @@ static int ag71xx_probe(struct platform_device *pdev)
  	    !of_device_is_compatible(np, "qca,qca9560-eth"))
  		max_frame_len = ag->desc_pktlen_mask;
  	else

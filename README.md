@@ -37,6 +37,16 @@ cd openwrt
 git clone https://github.com/drandyhaas/haasmesh.git
 haasmesh/script/setupnodebuild.sh [luma|ea8300|ew72|c7v2|c7v5|jetstream|redmi|rt3200]
 cat etc/config/diffconfig_rt3200 >> .config #Append changes to bottom of .config #TODO: support build targets other than rt3200
+</pre>
+
+On the ath79 boards (c7v2, c7v5, ew72) setupnodebuild.sh also applies
+patches/ag71xx-mtu-1600.patch to target/linux/ath79/files/, so your openwrt checkout
+comes out modified. Without it the ag71xx driver caps eth at MTU 1516 while the backhaul
+config asks for 1600; netifd's request is refused, the interface silently stays at 1500,
+and batman-adv black-holes full-size frames from the rest of the mesh. Re-running is safe,
+and the build stops if the patch ever fails to apply. "git checkout target/linux/ath79"
+reverts it.
+<pre>
 make defconfig #Apply changes
 date > files/etc/config/sysupgrade.version.txt
 make -j6
