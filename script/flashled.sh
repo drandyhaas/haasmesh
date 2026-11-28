@@ -6,67 +6,78 @@ else
  nsec=$1
 fi
 
+# Resolve an LED directory from one or more candidate names.
+# Newer OpenWrt (21.02+) dropped the vendor/board prefix from LED labels:
+#   "tp-link:green:qss" -> "green:qss" ,  "ea8300:white:wps" -> "white:wps"
+# So try each candidate verbatim first, then retry matching only the part after the
+# first colon, which covers both the prefixed and unprefixed spellings.
+find_led() {
+ for n in "$@"; do
+  if [ -d "/sys/class/leds/$n" ]; then echo "/sys/class/leds/$n"; return; fi
+ done
+ for n in "$@"; do
+  for d in /sys/class/leds/*"${n#*:}"; do
+   if [ -d "$d" ]; then echo "$d"; return; fi
+  done
+ done
+}
+
 if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v2"; then
 echo "C7 v2"
-led=/sys/class/leds/tp-link\:green\:qss
+led=`find_led "tp-link:green:qss" "green:qss"`
 fi
 if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v4"; then
 echo "C7 v4"
-led=/sys/class/leds/tp-link\:green\:wps
+led=`find_led "tp-link:green:wps" "green:wps"`
 fi
 if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v5"; then
 echo "C7 v5"
-led=/sys/class/leds/tp-link\:green\:wps
+led=`find_led "tp-link:green:wps" "green:wps"`
 fi
 if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer A7 v5"; then
 echo "A7 v5"
-led=/sys/class/leds/tp-link\:green\:wps
+led=`find_led "tp-link:green:wps" "green:wps"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Linksys EA8300"; then
 echo "EA8300"
- if [ -f /sys/class/leds/ea8300:white:wps/brightness ]; then
-  led=/sys/class/leds/ea8300\:white\:wps
-  echo none > /sys/class/leds/ea8300\:white\:linksys/trigger
-else
-  led=/sys/class/leds/white\:wps
-  echo none > /sys/class/leds/white\:linksys/trigger
- fi
+led=`find_led "ea8300:white:wps" "white:wps"`
+linksysled=`find_led "ea8300:white:linksys" "white:linksys"`
+if [ -n "$linksysled" ]; then echo none > $linksysled/trigger; fi
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Linksys MR8300"; then
 echo "MR9000"
-led=/sys/class/leds/green\:panel
+led=`find_led "green:panel"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "COMFAST CF-EW72"; then
 echo "EW72"
-led=/sys/class/leds/cf-ew72\:blue\:wlan
+led=`find_led "cf-ew72:blue:wlan" "blue:wlan"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Compex WPJ419 Haas"; then
 echo "IPQ4019 Haas"
-#led=/sys/class/leds/green\:usb
-led=/sys/class/leds/green\:wlan
+led=`find_led "green:wlan"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Wavlink WL-WN531A6"; then
 echo "Jetstream"
-led=/sys/class/leds/blue\:wifi2g
+led=`find_led "blue:wifi2g"`
 fi
 if cat /sys/firmware/devicetree/base/model | grep -q "Xiaomi Redmi Router AC2100"; then
 echo "Redmi"
-led=/sys/class/leds/white\:status
+led=`find_led "white:status"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Xiaomi AX3600"; then
 echo "AX3600"
-led=/sys/class/leds/blue:aiot
+led=`find_led "blue:aiot"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Linksys E8450"; then
 echo "Belkin RT3200 or Linksys E8450"
-led=/sys/class/leds/inet\:blue
+led=`find_led "inet:blue" "blue:inet"`
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "WRTQ-329ACN"; then
@@ -81,7 +92,9 @@ for i in $(seq 0 $nsec); do
 done
 fi
 
-if [ "$led" != "none" ]; then
+if [ -z "$led" ]; then
+ echo "no LED found for this model - available: `ls /sys/class/leds/ 2>/dev/null | tr '\n' ' '`"
+elif [ "$led" != "none" ]; then
 echo "flashing led $led for 2x$nsec sec"
 echo none > $led/trigger
 for i in $(seq 0 $nsec); do
@@ -91,4 +104,3 @@ for i in $(seq 0 $nsec); do
  sleep 1
 done
 fi
-
