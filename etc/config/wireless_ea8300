@@ -19,7 +19,15 @@ config wifi-iface 'ap_2g_1'
 config wifi-device 'radio1'
 	option type 'mac80211'
 	option hwmode '11a'
-	option path 'soc/40000000.pci/pci0000:00/0000:00:00.0/0000:01:00.0'
+	# Kernel 6.12 renamed the PCIe controller node from pci@40000000 to pcie@40000000,
+	# so the sysfs device is 40000000.pcie, not 40000000.pci. The old 19.07 value was
+	# 'soc/40000000.pci/pci0000:00/0000:00:00.0/0000:01:00.0'.
+	# This is the QCA9888 (freq-limit 5490-5835 => ch149) carrying mesh0 AND ap_5g_1,
+	# so if it does not bind, the wireless backhaul is gone. VERIFY AFTER FLASHING:
+	#   iwinfo ; ls /sys/class/ieee80211/*/device/../  ; uci show wireless | grep path
+	# Recovery if wrong: mv /etc/config/wireless /root/ ; wifi config ; then re-apply
+	# ssid/key with setapssidpw.sh and the mesh with setmeshssidpw.sh.
+	option path 'soc/40000000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0'
 	option htmode 'VHT80'
 	option channel '149'
 

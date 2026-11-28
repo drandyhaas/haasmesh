@@ -1,6 +1,19 @@
 
+# Linksys EA8300 (ipq40xx) -- DSA layout for OpenWrt 21.02+ (written for 25.12).
+# ipq40xx moved from swconfig to DSA, so the old "config switch"/"switch_vlan" +
+# eth0.101/eth0.102 scheme is gone. DSA port labels come from
+# target/linux/ipq40xx/patches-6.12/707-arm-dts-ipq4019-add-switch-node.patch:
+#   port@0 cpu(gmac) | port@1 lan1 | port@2 lan2 | port@3 lan3 | port@4 lan4 | port@5 wan
+# which maps 1:1 onto the old swconfig port numbers, so cabling does NOT change:
+#   old vlan 102 "0t 1 2" (eth backhaul to satellites) -> lan1 + lan2
+#   old vlan 101 "0t 3 4" (LAN)                        -> lan3 + lan4
+#   old eth1 / switch port 5 (WAN)                     -> wan
+# Backhaul uses one batadv_hardif per physical port (bat_eth1/bat_eth2), matching
+# network_rt3200 and the Linksys E8450 branch of lookforparent.sh, rather than the
+# single tagged VLAN used on swconfig. The wire stays untagged either way.
+
 config interface 'loopback'
-	option ifname 'lo'
+	option device 'lo'
 	option proto 'static'
 	option ipaddr '127.0.0.1'
 	option netmask '255.0.0.0'
@@ -8,19 +21,44 @@ config interface 'loopback'
 config globals 'globals'
 	option ula_prefix 'fdb0:42d0:69f2::/48'
 
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan3'
+	list ports 'lan4'
+	list ports 'bat0'
+	option stp '1'
+
 config interface 'lan'
-        option type 'bridge'
-        option proto 'static'
-        option netmask '255.255.255.0'
-        option ip6assign '60'
-        option gateway '192.168.2.1'
-        list dns '192.168.2.1'
-        option stp '1'
-        option ipaddr '192.168.2.19'
-	option ifname 'bat0 eth0.101'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.2.19'
+	option netmask '255.255.255.0'
+	option ip6assign '60'
+	option gateway '192.168.2.1'
+	list dns '192.168.2.1'
+
+# batman needs ~1524 on the hard interface to carry a full 1500-byte payload.
+# ipqess CPU port allows max_mtu 9000 and qca8k updates MAX_FRAME_SIZE via
+# port_change_mtu, so 1600 is fine here -- unlike ath79, which caps at 1516
+# without the ag71xx patch. VERIFY AFTER FLASHING: cat /sys/class/net/lan1/mtu
+# Named sections so lookforparent.sh can set macaddr on them. On DSA every port
+# netdev inherits ONE MAC (all of lan1-lan4 are 24:f5:...:05 here), so the batman
+# hardifs lan1/lan2 would share a MAC with the br-lan ports lan3/lan4 and the kernel
+# logs "br-lan: received packet on bat0 with own address as source address".
+# NOTE: the macaddr must be set on the DEVICE, not on the batadv_hardif interface --
+# netifd does not apply `option macaddr` to a batadv_hardif section.
+config device 'bh1'
+	option name 'lan1'
+	option mtu '1600'
+
+config device 'bh2'
+	option name 'lan2'
+	option mtu '1600'
 
 config interface 'bat0'
 	option proto 'batadv'
+	option routing_algo 'BATMAN_IV'
 	option aggregated_ogms '1'
 	option ap_isolation '0'
 	option bonding '0'
@@ -34,45 +72,28 @@ config interface 'bat0'
 	option network_coding '0'
 	option hop_penalty '10'
 	option isolation_mark '0x00000000/0x00000000'
-	option routing_algo 'BATMAN_IV'
 
 config interface 'bat_mesh0'
 	option mtu '2304'
 	option proto 'batadv_hardif'
 	option master 'bat0'
 
-config device
-	option name eth0
-	option mtu 1600
-
-config interface 'bat_eth'
+config interface 'bat_eth1'
 	option mtu '1600'
 	option proto 'batadv_hardif'
 	option master 'bat0'
-	option ifname 'eth0.102'
+	option device 'lan1'
+
+config interface 'bat_eth2'
+	option mtu '1600'
+	option proto 'batadv_hardif'
+	option master 'bat0'
+	option device 'lan2'
 
 config interface 'wan'
-	option ifname 'eth1'
+	option device 'wan'
 	option proto 'dhcp'
 
 config interface 'wan6'
-	option ifname 'eth1'
+	option device 'wan'
 	option proto 'dhcpv6'
-
-config switch
-	option name 'switch0'
-	option reset '1'
-	option enable_vlan '1'
-
-config switch_vlan
-	option device 'switch0'
-	option vlan '101'
-	option vid '101'
-	option ports '0t 3 4'
-
-config switch_vlan
-	option device 'switch0'
-	option vlan '102'
-	option vid '102'
-	option ports '0t 1 2'
-
