@@ -82,8 +82,14 @@ fi
 done # looping until we find a parent
 
 echo "fixing backhaul mac address(es)" # to stop "received packet on bat0 with own address as source address" warnings
-batethmac=`ifconfig | grep HW | grep ^\`uci get network.bat_eth.ifname\` |cut -d ":" -f 3-|sed 's% %%g'`
-uci set network.bat_eth.macaddr="00:${batethmac}"
+# swconfig-era boards have a single tagged-VLAN backhaul interface called bat_eth.
+# Guard on it existing: on a DSA board there is no bat_eth, so "uci get" returns empty,
+# "grep ^" then matches EVERY line and we would store a garbage MAC.
+batethifname=`uci -q get network.bat_eth.ifname`
+if [ -n "$batethifname" ]; then
+ batethmac=`ifconfig | grep HW | grep ^${batethifname} |cut -d ":" -f 3-|sed 's% %%g'`
+ uci set network.bat_eth.macaddr="00:${batethmac}"
+fi
 if /root/script/model.sh |grep -q "Wavlink WL-WN531A6"; then
  uci set network.d_lan1.macaddr="00:${batethmac}"
  uci set network.d_lan2.macaddr="00:${batethmac}"
@@ -97,6 +103,21 @@ if /root/script/model.sh |grep -q "Linksys E8450"; then
  echo "setting eth backhaul macs for Linksys E8450 or Belkin RT3200"
  uci set network.bat_eth1.macaddr="00:${batethmac}"
  uci set network.bat_eth2.macaddr="00:${batethmac}"
+fi
+if /root/script/model.sh |grep -q "Linksys EA8300" && [ -n "`uci -q get network.bh1`" ]; then
+ # DSA build (OpenWrt 21.02+): backhaul is lan1 + lan2, one batadv_hardif each.
+ # Every DSA port netdev inherits the SAME MAC, so without this the batman hardifs
+ # (lan1/lan2) share a MAC with the br-lan ports (lan3/lan4) and the kernel logs
+ # "br-lan: received packet on bat0 with own address as source address" continuously.
+ # Two points learned the hard way on 2026-11-27:
+ #  - it must go on the DEVICE section (bh1/bh2), NOT on the batadv_hardif interface;
+ #    netifd silently ignores `option macaddr` on a batadv_hardif.
+ #  - the two ports need DISTINCT MACs. batman identifies each hardif by its MAC, and
+ #    these two go to different neighbours, so giving both the same address is wrong.
+ batethmac=`ifconfig | grep HW | grep ^lan3 |cut -d ":" -f 3-|sed 's% %%g'`
+ echo "setting eth backhaul macs for Linksys EA8300 (DSA lan1/lan2)"
+ uci set network.bh1.macaddr="00:${batethmac}"
+ uci set network.bh2.macaddr="02:${batethmac}"
 fi
 
 echo "setting hostname"
