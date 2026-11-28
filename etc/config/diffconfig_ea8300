@@ -1,0 +1,98 @@
+# Linksys EA8300 "Dallas" (ipq40xx/generic, IPQ4019 + QCA9888) -- the Haas Mesh master/hub.
+# Flash budget is generous: IMAGE_SIZE 84992k on 256M NAND with dual kernel/rootfs
+# partitions, so unlike c7v2 there is no size pressure. Still kept lean deliberately.
+#
+# Differences from diffconfig_c7v2:
+#   - ath10k stays CT. EA8300 is wave-2: built-in QCA4019 (2.4G + 5G) plus PCIe QCA9888.
+#     ipq40xx DEFAULT_PACKAGES already supplies kmod-ath10k-ct + ath10k-firmware-qca4019-ct,
+#     and the device profile adds ath10k-firmware-qca9888-ct. Do NOT force non-CT here;
+#     that is only correct for the wave-1 QCA988X in the Archer C7 v2.
+#   - NO swconfig: ipq40xx is DSA on 21.02+. See network_ea8300.
+#   - uboot-envtools is REQUIRED, not optional: the EA8300 boots from one of two
+#     kernel/rootfs partition pairs selected by the u-boot "boot_part" variable, and
+#     fw_printenv/fw_setenv are how you inspect and flip it. This is the recovery path.
+#   - openssh-client{,-utils,-keygen} are REQUIRED on the master: setpasswds.sh,
+#     foreachnode.sh, cptoeachnode.sh and setapssidpw.sh all ssh OUT from the hub.
+#   - Like c7v2: no CONFIG_KERNEL_*FTRACE*/TRACER/PROFILER, no BATMAN_ADV_DEBUG/TRACING/NC,
+#     no openvpn/banip/ipset/kmod-tun/socat (installed on no live node).
+CONFIG_TARGET_ipq40xx=y
+CONFIG_TARGET_ipq40xx_generic=y
+CONFIG_TARGET_ipq40xx_generic_DEVICE_linksys_ea8300=y
+
+# --- batman-adv mesh ---
+CONFIG_PACKAGE_kmod-batman-adv=y
+CONFIG_BATMAN_ADV_BATMAN_V=y
+CONFIG_BATMAN_ADV_BLA=y
+CONFIG_BATMAN_ADV_DAT=y
+CONFIG_BATMAN_ADV_MCAST=y
+CONFIG_PACKAGE_batctl-full=y
+CONFIG_PACKAGE_alfred=y
+CONFIG_PACKAGE_ALFRED_BATHOSTS=y
+CONFIG_PACKAGE_ALFRED_VIS=y
+CONFIG_ALFRED_NEEDS_lua=y
+CONFIG_PACKAGE_kmod-lib-crc16=y
+CONFIG_PACKAGE_kmod-crypto-crc32c=y
+CONFIG_PACKAGE_kmod-lib-crc32c=y
+
+# --- wifi: 802.11s + SAE mesh (tri-band: 2x QCA4019 + 1x QCA9888, all CT) ---
+CONFIG_PACKAGE_wpad-mesh-openssl=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+# CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+CONFIG_PACKAGE_kmod-ath10k-ct=y
+CONFIG_PACKAGE_ath10k-firmware-qca4019-ct=y
+CONFIG_PACKAGE_ath10k-firmware-qca9888-ct=y
+
+# --- dual-boot partition control (EA8300 recovery path) ---
+CONFIG_PACKAGE_uboot-envtools=y
+
+# --- hub-side ssh client: the master drives the other nodes ---
+CONFIG_PACKAGE_openssh-client=y
+CONFIG_PACKAGE_openssh-client-utils=y
+CONFIG_PACKAGE_openssh-keygen=y
+
+# --- LuCI (incl. Lua runtime for haas_mesh_tab.lua) ---
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-base=y
+CONFIG_PACKAGE_luci-compat=y
+CONFIG_PACKAGE_luci-lua-runtime=y
+CONFIG_PACKAGE_luci-app-commands=y
+CONFIG_PACKAGE_luci-app-firewall=y
+CONFIG_PACKAGE_luci-mod-admin-full=y
+CONFIG_PACKAGE_luci-mod-network=y
+CONFIG_PACKAGE_luci-mod-status=y
+CONFIG_PACKAGE_luci-mod-system=y
+CONFIG_PACKAGE_luci-proto-ipv6=y
+CONFIG_PACKAGE_luci-proto-ppp=y
+CONFIG_PACKAGE_luci-theme-bootstrap=y
+CONFIG_PACKAGE_luci-lib-ip=y
+CONFIG_PACKAGE_luci-lib-jsonc=y
+CONFIG_PACKAGE_luci-lib-nixio=y
+CONFIG_PACKAGE_cgi-io=y
+CONFIG_PACKAGE_uhttpd=y
+CONFIG_PACKAGE_uhttpd-mod-ubus=y
+CONFIG_PACKAGE_rpcd=y
+CONFIG_PACKAGE_rpcd-mod-file=y
+CONFIG_PACKAGE_rpcd-mod-iwinfo=y
+CONFIG_PACKAGE_rpcd-mod-luci=y
+CONFIG_PACKAGE_rpcd-mod-rrdns=y
+CONFIG_PACKAGE_lua=y
+CONFIG_PACKAGE_liblua=y
+CONFIG_PACKAGE_libubus-lua=y
+CONFIG_PACKAGE_libiwinfo-lua=y
+CONFIG_PACKAGE_liblucihttp=y
+CONFIG_PACKAGE_liblucihttp-lua=y
+
+# --- haasmesh script dependencies / diagnostics ---
+CONFIG_PACKAGE_iperf3=y
+CONFIG_PACKAGE_nano=y
+CONFIG_PACKAGE_unzip=y
+CONFIG_PACKAGE_diffutils=y
+CONFIG_PACKAGE_wget-ssl=y
+CONFIG_PACKAGE_terminfo=y
+CONFIG_PACKAGE_libncurses=y
+CONFIG_PACKAGE_libopenssl=y
+CONFIG_PACKAGE_zlib=y
+CONFIG_PACKAGE_libpcre=y
+# ip-full (not ip-tiny): the hub is the diagnostic box and needs "bridge" + full "ip".
+# On 19.07 the master's busybox/ip-tiny could not run "bridge fdb show" or "ip -d link".
+CONFIG_PACKAGE_ip-full=y

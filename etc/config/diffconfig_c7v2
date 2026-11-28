@@ -1,0 +1,81 @@
+# TP-Link Archer C7 v2 (ath79/generic, QCA9558 + QCA988X)
+# Flash budget: IMAGE_SIZE := 16192k for kernel+rootfs -- TIGHT. Keep this lean.
+# Derived from diffconfig_rt3200 with these deliberate differences:
+#   - no CONFIG_KERNEL_*FTRACE*/TRACER/PROFILER  (big kernel growth, no room here)
+#   - no BATMAN_ADV_DEBUG / TRACING / NC         (NC unused: network_coding '0' live)
+#   - no openvpn / banip / ipset / kmod-tun / socat  (installed on NO live node)
+#   - non-CT ath10k + non-CT qca988x firmware    (wave-1 board; matches live + README)
+#   - no forced OPENSSL_WITH_* extras            (size)
+CONFIG_TARGET_ath79=y
+CONFIG_TARGET_ath79_generic=y
+CONFIG_TARGET_ath79_generic_DEVICE_tplink_archer-c7-v2=y
+
+# --- batman-adv mesh ---
+CONFIG_PACKAGE_kmod-batman-adv=y
+CONFIG_BATMAN_ADV_BATMAN_V=y
+CONFIG_BATMAN_ADV_BLA=y
+CONFIG_BATMAN_ADV_DAT=y
+CONFIG_BATMAN_ADV_MCAST=y
+CONFIG_PACKAGE_batctl-full=y
+CONFIG_PACKAGE_alfred=y
+CONFIG_PACKAGE_ALFRED_BATHOSTS=y
+CONFIG_PACKAGE_ALFRED_VIS=y
+CONFIG_ALFRED_NEEDS_lua=y
+CONFIG_PACKAGE_kmod-lib-crc16=y
+CONFIG_PACKAGE_kmod-crypto-crc32c=y
+CONFIG_PACKAGE_kmod-lib-crc32c=y
+
+# --- wifi: 802.11s + SAE mesh, non-CT ath10k for QCA988X (wave-1) ---
+CONFIG_PACKAGE_wpad-mesh-openssl=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+# CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+CONFIG_PACKAGE_kmod-ath10k=y
+CONFIG_PACKAGE_ath10k-firmware-qca988x=y
+# CONFIG_PACKAGE_kmod-ath10k-ct is not set
+# CONFIG_PACKAGE_ath10k-firmware-qca988x-ct is not set
+CONFIG_PACKAGE_kmod-ath9k=y
+
+# --- LuCI (incl. Lua runtime for haas_mesh_tab.lua) ---
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-base=y
+CONFIG_PACKAGE_luci-compat=y
+CONFIG_PACKAGE_luci-lua-runtime=y
+CONFIG_PACKAGE_luci-app-commands=y
+CONFIG_PACKAGE_luci-app-firewall=y
+CONFIG_PACKAGE_luci-mod-admin-full=y
+CONFIG_PACKAGE_luci-mod-network=y
+CONFIG_PACKAGE_luci-mod-status=y
+CONFIG_PACKAGE_luci-mod-system=y
+CONFIG_PACKAGE_luci-proto-ipv6=y
+CONFIG_PACKAGE_luci-proto-ppp=y
+CONFIG_PACKAGE_luci-theme-bootstrap=y
+CONFIG_PACKAGE_luci-lib-ip=y
+CONFIG_PACKAGE_luci-lib-jsonc=y
+CONFIG_PACKAGE_luci-lib-nixio=y
+CONFIG_PACKAGE_cgi-io=y
+CONFIG_PACKAGE_uhttpd=y
+CONFIG_PACKAGE_uhttpd-mod-ubus=y
+CONFIG_PACKAGE_rpcd=y
+CONFIG_PACKAGE_rpcd-mod-file=y
+CONFIG_PACKAGE_rpcd-mod-iwinfo=y
+CONFIG_PACKAGE_rpcd-mod-luci=y
+CONFIG_PACKAGE_rpcd-mod-rrdns=y
+CONFIG_PACKAGE_lua=y
+CONFIG_PACKAGE_liblua=y
+CONFIG_PACKAGE_libubus-lua=y
+CONFIG_PACKAGE_libiwinfo-lua=y
+CONFIG_PACKAGE_liblucihttp=y
+CONFIG_PACKAGE_liblucihttp-lua=y
+
+# --- haasmesh script dependencies ---
+CONFIG_PACKAGE_iperf3=y
+CONFIG_PACKAGE_nano=y
+CONFIG_PACKAGE_unzip=y
+CONFIG_PACKAGE_diffutils=y
+CONFIG_PACKAGE_wget-ssl=y
+CONFIG_PACKAGE_terminfo=y
+CONFIG_PACKAGE_libncurses=y
+CONFIG_PACKAGE_uboot-envtools=y
+CONFIG_PACKAGE_libopenssl=y
+CONFIG_PACKAGE_zlib=y
+CONFIG_PACKAGE_libpcre=y
