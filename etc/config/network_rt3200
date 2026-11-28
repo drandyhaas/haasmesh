@@ -15,6 +15,18 @@ config device
 	list ports 'lan2'
 	list ports 'bat0'
 
+# Backhaul ports get named device sections so lookforparent.sh has somewhere to put
+# a per-port MAC: batadv_hardif.sh declares only elp_interval, hop_penalty, master and
+# throughput_override, so `option macaddr` on a batadv_hardif section is dropped by
+# netifd. The MTU is repeated here and on the hardif sections, as on the EA8300.
+config device 'bh1'
+	option name 'lan3'
+	option mtu '1560'
+
+config device 'bh2'
+	option name 'lan4'
+	option mtu '1560'
+
 config interface 'bat0'
         option proto 'batadv'
         option routing_algo 'BATMAN_IV'
